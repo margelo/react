@@ -536,6 +536,14 @@ function getPlugins(
           // takes care of it.
           renaming: false,
         }),
+      // Closure adds the file-level directive for the other production
+      // builds. The wrapper puts the source's own directive after a statement.
+      isHermesBuild && {
+        name: 'hermes-use-strict',
+        renderChunk(source) {
+          return `'use strict';\n${source}`;
+        },
+      },
       isHermesTypedBuild && hermesTypedOutput(),
       (needsMinifiedByClosure || isHermesBuild) &&
         // Add the whitespace back
