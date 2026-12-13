@@ -15,6 +15,10 @@ const fs = require('fs');
 const {performance} = require('perf_hooks');
 const childProcess = require('child_process');
 const argv = require('minimist')(process.argv.slice(2));
+const {
+  hermesTypedAnnotations,
+  hermesTypedOutput,
+} = require('./plugins/hermes-typed');
 const Modules = require('./modules');
 const Bundles = require('./bundles');
 const Stats = require('./stats');
@@ -31,6 +35,18 @@ const Wrappers = require('./wrappers');
 const commonjs = require('@rollup/plugin-commonjs');
 
 const RELEASE_CHANNEL = process.env.RELEASE_CHANNEL;
+
+// Builds production bundles for Static Hermes instead of minifying them with
+// Closure: `untyped` skips Closure, `typed` also keeps the Flow types that
+// typed mode (`shermes -typed`) can use. See plugins/hermes-typed.js.
+const HERMES_BUILD = process.env.HERMES_BUILD;
+if (
+  HERMES_BUILD !== undefined &&
+  HERMES_BUILD !== 'typed' &&
+  HERMES_BUILD !== 'untyped'
+) {
+  throw new Error('HERMES_BUILD must be "typed" or "untyped".');
+}
 
 // Default to building in experimental mode. If the release channel is set via
 // an environment variable, then check if it's "experimental".
@@ -372,7 +388,10 @@ function getPlugins(
     const isProduction = isProductionBundleType(bundleType);
     const isProfiling = isProfilingBundleType(bundleType);
 
+    const isHermesBuild = HERMES_BUILD !== undefined && isProduction;
+    const isHermesTypedBuild = isHermesBuild && HERMES_BUILD === 'typed';
     const needsMinifiedByClosure =
+      !isHermesBuild &&
       bundleType !== ESM_PROD &&
       bundleType !== ESM_DEV &&
       // TODO(@poteto) figure out ICE in closure compiler for eslint-plugin-react-hooks (ts)
@@ -382,6 +401,7 @@ function getPlugins(
       // Keep dynamic imports as externals
       dynamicImports(),
       bundle.tsconfig != null ? typescript({tsconfig: bundle.tsconfig}) : false,
+      isHermesTypedBuild && hermesTypedAnnotations(),
       {
         name: 'rollup-plugin-flow-remove-types',
         transform(code, id) {
@@ -413,7 +433,21 @@ function getPlugins(
       // Compile to ES2015.
       babel(
         getBabelConfig(
-          updateBabelOptions,
+          isHermesBuild
+            ? options => {
+                options = updateBabelOptions
+                  ? updateBabelOptions(options)
+                  : options;
+                // Hermes supports default parameters. Typed mode rejects the
+                // `arguments` reads Babel lowers them to.
+                return {
+                  ...options,
+                  plugins: options.plugins.filter(
+                    plugin => plugin !== '@babel/plugin-transform-parameters'
+                  ),
+                };
+              }
+            : updateBabelOptions,
           bundleType,
           packageName,
           !isProduction,
@@ -502,7 +536,8 @@ function getPlugins(
           // takes care of it.
           renaming: false,
         }),
-      needsMinifiedByClosure &&
+      isHermesTypedBuild && hermesTypedOutput(),
+      (needsMinifiedByClosure || isHermesBuild) &&
         // Add the whitespace back
         prettier({
           parser: 'flow',
