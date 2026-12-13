@@ -3,7 +3,7 @@
 module.exports = {
   plugins: [
     '@babel/plugin-syntax-jsx',
-    '@babel/plugin-transform-flow-strip-types',
+    ['@babel/plugin-transform-flow-strip-types', {allowDeclareFields: true}],
     ['@babel/plugin-proposal-class-properties', {loose: true}],
     'syntax-trailing-function-commas',
     [
