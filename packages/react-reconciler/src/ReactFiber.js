@@ -21,6 +21,7 @@ import type {RootTag} from './ReactRootTags';
 import type {WorkTag} from './ReactWorkTags';
 import type {TypeOfMode} from './ReactTypeOfMode';
 import type {Lanes} from './ReactFiberLane';
+import type {Flags} from './ReactFiberFlags';
 import type {ActivityInstance, SuspenseInstance} from './ReactFiberConfig';
 import type {
   LegacyHiddenProps,
@@ -131,83 +132,136 @@ if (__DEV__) {
   }
 }
 
-function FiberNode(
-  this: $FlowFixMe,
-  tag: WorkTag,
-  pendingProps: mixed,
-  key: ReactKey,
-  mode: TypeOfMode,
-) {
+// The declared fields give ahead-of-time compilers, such as Static Hermes in
+// typed mode, the full shape of a Fiber.
+class FiberNode {
   // Instance
-  this.tag = tag;
-  this.key = key;
-  this.elementType = null;
-  this.type = null;
-  this.stateNode = null;
+  declare tag: WorkTag;
+  declare key: ReactKey;
+  declare elementType: any;
+  declare type: any;
+  declare stateNode: any;
 
   // Fiber
-  this.return = null;
-  this.child = null;
-  this.sibling = null;
-  this.index = 0;
+  // The variance sigil works around flow-remove-types rejecting `declare return`.
+  declare +return: Fiber | null;
+  declare child: Fiber | null;
+  declare sibling: Fiber | null;
+  declare index: number;
 
-  this.ref = null;
-  this.refCleanup = null;
+  declare ref: any;
+  declare refCleanup: Fiber['refCleanup'];
 
-  this.pendingProps = pendingProps;
-  this.memoizedProps = null;
-  this.updateQueue = null;
-  this.memoizedState = null;
-  this.dependencies = null;
+  declare pendingProps: any;
+  declare memoizedProps: any;
+  declare updateQueue: Fiber['updateQueue'];
+  declare memoizedState: any;
+  declare dependencies: Fiber['dependencies'];
 
-  this.mode = mode;
+  declare mode: TypeOfMode;
 
   // Effects
-  this.flags = NoFlags;
-  this.subtreeFlags = NoFlags;
-  this.deletions = null;
+  declare flags: Flags;
+  declare subtreeFlags: Flags;
+  declare deletions: Array<Fiber> | null;
 
-  this.lanes = NoLanes;
-  this.childLanes = NoLanes;
+  declare lanes: Lanes;
+  declare childLanes: Lanes;
 
-  this.alternate = null;
+  declare alternate: Fiber | null;
 
-  if (enableProfilerTimer) {
-    // Note: The following is done to avoid a v8 performance cliff.
-    //
-    // Initializing the fields below to smis and later updating them with
-    // double values will cause Fibers to end up having separate shapes.
-    // This behavior/bug has something to do with Object.preventExtension().
-    // Fortunately this only impacts DEV builds.
-    // Unfortunately it makes React unusably slow for some applications.
-    // To work around this, initialize the fields below with doubles.
-    //
-    // Learn more about this here:
-    // https://github.com/facebook/react/issues/14365
-    // https://bugs.chromium.org/p/v8/issues/detail?id=8538
+  declare actualDuration: Fiber['actualDuration'];
+  declare actualStartTime: Fiber['actualStartTime'];
+  declare selfBaseDuration: Fiber['selfBaseDuration'];
+  declare treeBaseDuration: Fiber['treeBaseDuration'];
 
-    this.actualDuration = -0;
-    this.actualStartTime = -1.1;
-    this.selfBaseDuration = -0;
-    this.treeBaseDuration = -0;
-  }
+  declare _debugInfo: Fiber['_debugInfo'];
+  declare _debugOwner: Fiber['_debugOwner'];
+  declare _debugStack: Fiber['_debugStack'];
+  declare _debugTask: Fiber['_debugTask'];
+  declare _debugNeedsRemount: Fiber['_debugNeedsRemount'];
+  declare _debugHookTypes: Fiber['_debugHookTypes'];
 
-  if (__DEV__) {
-    // This isn't directly used but is handy for debugging internals:
-    this._debugInfo = null;
-    this._debugOwner = null;
-    this._debugStack = null;
-    this._debugTask = null;
-    this._debugNeedsRemount = false;
-    this._debugHookTypes = null;
-    if (!hasBadMapPolyfill && typeof Object.preventExtensions === 'function') {
-      Object.preventExtensions(this);
+  constructor(
+    tag: WorkTag,
+    pendingProps: mixed,
+    key: ReactKey,
+    mode: TypeOfMode,
+  ) {
+    // Instance
+    this.tag = tag;
+    this.key = key;
+    this.elementType = null;
+    this.type = null;
+    this.stateNode = null;
+
+    // Fiber
+    this.return = null;
+    this.child = null;
+    this.sibling = null;
+    this.index = 0;
+
+    this.ref = null;
+    this.refCleanup = null;
+
+    this.pendingProps = pendingProps;
+    this.memoizedProps = null;
+    this.updateQueue = null;
+    this.memoizedState = null;
+    this.dependencies = null;
+
+    this.mode = mode;
+
+    // Effects
+    this.flags = NoFlags;
+    this.subtreeFlags = NoFlags;
+    this.deletions = null;
+
+    this.lanes = NoLanes;
+    this.childLanes = NoLanes;
+
+    this.alternate = null;
+
+    if (enableProfilerTimer) {
+      // Note: The following is done to avoid a v8 performance cliff.
+      //
+      // Initializing the fields below to smis and later updating them with
+      // double values will cause Fibers to end up having separate shapes.
+      // This behavior/bug has something to do with Object.preventExtension().
+      // Fortunately this only impacts DEV builds.
+      // Unfortunately it makes React unusably slow for some applications.
+      // To work around this, initialize the fields below with doubles.
+      //
+      // Learn more about this here:
+      // https://github.com/facebook/react/issues/14365
+      // https://bugs.chromium.org/p/v8/issues/detail?id=8538
+
+      this.actualDuration = -0;
+      this.actualStartTime = -1.1;
+      this.selfBaseDuration = -0;
+      this.treeBaseDuration = -0;
+    }
+
+    if (__DEV__) {
+      // This isn't directly used but is handy for debugging internals:
+      this._debugInfo = null;
+      this._debugOwner = null;
+      this._debugStack = null;
+      this._debugTask = null;
+      this._debugNeedsRemount = false;
+      this._debugHookTypes = null;
+      if (
+        !hasBadMapPolyfill &&
+        typeof Object.preventExtensions === 'function'
+      ) {
+        Object.preventExtensions(this);
+      }
     }
   }
 }
 
-// This is a constructor function, rather than a POJO constructor, still
-// please ensure we do the following:
+// This is a class, rather than a POJO constructor, still please ensure we do
+// the following:
 // 1) Nobody should add any instance methods on this. Instance methods can be
 //    more difficult to predict when they get optimized and they are almost
 //    never inlined properly in static compilers.
@@ -225,7 +279,7 @@ function createFiberImplClass(
   key: ReactKey,
   mode: TypeOfMode,
 ): Fiber {
-  // $FlowFixMe[invalid-constructor]: the shapes are exact here but Flow doesn't like constructors
+  // $FlowFixMe[incompatible-exact]: the shapes are exact here but Flow treats class instances as inexact
   return new FiberNode(tag, pendingProps, key, mode);
 }
 
