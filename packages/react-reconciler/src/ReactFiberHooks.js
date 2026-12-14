@@ -194,13 +194,33 @@ if (__DEV__) {
   didWarnAboutUseFormState = new Set<string | null>();
 }
 
-export type Hook = {
-  memoizedState: any,
-  baseState: any,
-  baseQueue: Update<any, any> | null,
-  queue: any,
-  next: Hook | null,
-};
+// Hooks, effects and the function component update queue are classes rather
+// than object literals. The declared fields give ahead-of-time compilers, such
+// as Static Hermes in typed mode, their full shape.
+class HookNode {
+  declare memoizedState: any;
+  declare baseState: any;
+  declare baseQueue: Update<any, any> | null;
+  declare queue: any;
+  declare next: Hook | null;
+
+  constructor(
+    memoizedState: any,
+    baseState: any,
+    baseQueue: Update<any, any> | null,
+    queue: any,
+  ) {
+    this.memoizedState = memoizedState;
+
+    this.baseState = baseState;
+    this.baseQueue = baseQueue;
+    this.queue = queue;
+
+    this.next = null;
+  }
+}
+
+export type Hook = HookNode;
 
 // The effect "instance" is a shared object that remains the same for the entire
 // lifetime of an effect. In Rust terms, a RefCell. We use it to store the
@@ -220,13 +240,29 @@ type EffectInstance = {
   destroy: void | (() => void),
 };
 
-export type Effect = {
-  tag: HookFlags,
-  inst: EffectInstance,
-  create: () => (() => void) | void,
-  deps: Array<mixed> | void | null,
-  next: Effect,
-};
+class EffectNode {
+  declare tag: HookFlags;
+  declare inst: EffectInstance;
+  declare create: () => (() => void) | void;
+  declare deps: Array<mixed> | void | null;
+  declare next: Effect;
+
+  constructor(
+    tag: HookFlags,
+    inst: EffectInstance,
+    create: () => (() => void) | void,
+    deps: Array<mixed> | void | null,
+  ) {
+    this.tag = tag;
+    this.create = create;
+    this.deps = deps;
+    this.inst = inst;
+    // Circular
+    this.next = null as any;
+  }
+}
+
+export type Effect = EffectNode;
 
 type StoreInstance<T> = {
   value: T,
@@ -246,12 +282,21 @@ type EventFunctionPayload<Args, Return, F: (...Array<Args>) => Return> = {
   nextImpl: F,
 };
 
-export type FunctionComponentUpdateQueue = {
-  lastEffect: Effect | null,
-  events: Array<EventFunctionPayload<any, any, any>> | null,
-  stores: Array<StoreConsistencyCheck<any>> | null,
-  memoCache: MemoCache | null,
-};
+class FunctionComponentUpdateQueueNode {
+  declare lastEffect: Effect | null;
+  declare events: Array<EventFunctionPayload<any, any, any>> | null;
+  declare stores: Array<StoreConsistencyCheck<any>> | null;
+  declare memoCache: MemoCache | null;
+
+  constructor() {
+    this.lastEffect = null;
+    this.events = null;
+    this.stores = null;
+    this.memoCache = null;
+  }
+}
+
+export type FunctionComponentUpdateQueue = FunctionComponentUpdateQueueNode;
 
 type BasicStateAction<S> = (S => S) | S;
 
@@ -981,15 +1026,7 @@ export function resetHooksOnUnwind(workInProgress: Fiber): void {
 }
 
 function mountWorkInProgressHook(): Hook {
-  const hook: Hook = {
-    memoizedState: null,
-
-    baseState: null,
-    baseQueue: null,
-    queue: null,
-
-    next: null,
-  };
+  const hook: Hook = new HookNode(null, null, null, null);
 
   if (workInProgressHook === null) {
     // This is the first hook in the list
@@ -1051,15 +1088,12 @@ function updateWorkInProgressHook(): Hook {
 
     currentHook = nextCurrentHook;
 
-    const newHook: Hook = {
-      memoizedState: currentHook.memoizedState,
-
-      baseState: currentHook.baseState,
-      baseQueue: currentHook.baseQueue,
-      queue: currentHook.queue,
-
-      next: null,
-    };
+    const newHook: Hook = new HookNode(
+      currentHook.memoizedState,
+      currentHook.baseState,
+      currentHook.baseQueue,
+      currentHook.queue,
+    );
 
     if (workInProgressHook === null) {
       // This is the first hook in the list.
@@ -1073,12 +1107,7 @@ function updateWorkInProgressHook(): Hook {
 }
 
 function createFunctionComponentUpdateQueue(): FunctionComponentUpdateQueue {
-  return {
-    lastEffect: null,
-    events: null,
-    stores: null,
-    memoCache: null,
-  };
+  return new FunctionComponentUpdateQueueNode();
 }
 
 function resetFunctionComponentUpdateQueue(
@@ -2591,14 +2620,7 @@ function pushSimpleEffect(
   create: () => (() => void) | void,
   deps: Array<mixed> | void | null,
 ): Effect {
-  const effect: Effect = {
-    tag,
-    create,
-    deps,
-    inst,
-    // Circular
-    next: null as any,
-  };
+  const effect: Effect = new EffectNode(tag, inst, create, deps);
   return pushEffectImpl(effect);
 }
 
@@ -3332,13 +3354,12 @@ function ensureFormComponentIsStateful(formFiber: Fiber) {
     lastRenderedState: NoPendingHostTransition,
   };
 
-  const stateHook: Hook = {
-    memoizedState: NoPendingHostTransition,
-    baseState: NoPendingHostTransition,
-    baseQueue: null,
-    queue: newQueue,
-    next: null,
-  };
+  const stateHook: Hook = new HookNode(
+    NoPendingHostTransition,
+    NoPendingHostTransition,
+    null,
+    newQueue,
+  );
 
   // We use another state hook to track whether the form needs to be reset.
   // The state is an empty object. To trigger a reset, we update the state
@@ -3354,13 +3375,12 @@ function ensureFormComponentIsStateful(formFiber: Fiber) {
     lastRenderedReducer: basicStateReducer,
     lastRenderedState: initialResetState,
   };
-  const resetStateHook: Hook = {
-    memoizedState: initialResetState,
-    baseState: initialResetState,
-    baseQueue: null,
-    queue: newResetStateQueue,
-    next: null,
-  };
+  const resetStateHook: Hook = new HookNode(
+    initialResetState,
+    initialResetState,
+    null,
+    newResetStateQueue,
+  );
   stateHook.next = resetStateHook;
 
   // Add the hook list to both fiber alternates. The idea is that the fiber

@@ -27,7 +27,15 @@ const {parse} = require('hermes-parser');
 const MagicString = require('magic-string');
 
 // Flow type names that typed mode can use, and what they become.
-const classTypes = new Map([['Fiber', 'FiberNode']]);
+const classTypes = new Map([
+  ['Fiber', 'FiberNode'],
+  ['Hook', 'HookNode'],
+  ['HookNode', 'HookNode'],
+  ['Effect', 'EffectNode'],
+  ['EffectNode', 'EffectNode'],
+  ['FunctionComponentUpdateQueue', 'FunctionComponentUpdateQueueNode'],
+  ['FunctionComponentUpdateQueueNode', 'FunctionComponentUpdateQueueNode'],
+]);
 const numberTypes = new Set([
   'Lane',
   'Lanes',
